@@ -79,6 +79,7 @@ to trust a stranger with money.
 - Offers, bidding, or price negotiation inside the site
 - Mobile apps (the website must work on phones)
 - Email or text notifications
+- Seller reviews (feature 15), rental extensions, and a public message board: cut for version 1, first to add once real rentals are happening
 
 ## Done Means
 
