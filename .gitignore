@@ -1,6 +1,8 @@
 node_modules
 dist
 .env
-api/uploads/*
-!api/uploads/.gitkeep
+server/uploads/*
+!server/uploads/.gitkeep
 .DS_Store
+.env*.local
+.vercel

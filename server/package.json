@@ -1,0 +1,31 @@
+{
+  "name": "api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/server.ts",
+    "migrate": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/migrate.ts",
+    "seed": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/seed.ts",
+    "api-key": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/apiKeyCli.ts",
+    "verify-seller": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/verifySeller.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

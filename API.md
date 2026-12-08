@@ -2,7 +2,7 @@
 
 - Requests and responses are JSON, except photo upload (multipart form).
 - Dates are `YYYY-MM-DD`. Money is whole cents (`90000` = $900.00).
-- Logged-in requests carry a session cookie.
+- Logged-in requests carry a session cookie, or a member's API key (see "API keys" below).
 - Errors are `{error}` with a short message.
 - Common errors: `400` bad or missing field, `401` not logged in,
   `403` logged in but not allowed, `404` not found.
@@ -11,7 +11,12 @@
 
 ```
 GET  /api/status                         200 {ok: true}
+GET  /api/health                         200 {status: "ok", database: "ok"}
+                                         503 {status: "error", database: "unreachable"}
 ```
+
+- `/api/status` says the server is running. `/api/health` also asks the database
+  (`select 1`) and answers 503 when it can't be reached.
 
 ## Accounts (Stage 1)
 
@@ -61,6 +66,9 @@ PATCH /api/listings/:id  body: any Listing fields above
   200 Listing  |  400  |  401  |  403 not the owner  |  404
 POST  /api/listings/:id/photos   multipart field "photos" (up to 10 total)
   201 Listing  |  400  |  401  |  403 not the owner  |  404
+                 JPEG, PNG or WebP, each 4 MB or smaller. A request must stay under
+                 4.5 MB (the host's limit), so the website shrinks each photo and
+                 sends one per request. Photo URLs may be on another host (Vercel Blob).
 GET   /api/listings?q=&brand=&size=&minPrice=&maxPrice=&mode=buy|rent
   200 [Listing]
 GET   /api/listings/:id
@@ -130,9 +138,19 @@ POST /api/orders/:id/returned            seller; rentals; body {returnedOn};
   Late fees have no service fee.
 - Shipping is charged once each way for rentals (outbound and return label), once for sales,
   and not at all for local pickup.
-- Every few minutes the server releases held money for delivered orders whose `releaseAt`
-  has passed with no problem reported: status becomes `completed` and the seller is paid.
+- The server releases held money for delivered orders whose `releaseAt` has passed with
+  no problem reported: status becomes `completed` and the seller is paid. On the laptop
+  this runs every few minutes; on Vercel a cron job calls the route below once a day.
 - A disputed order stays held until the admin decides (admin view is a later step).
+
+### Scheduled release (cron)
+
+```
+GET /api/cron/release-payouts
+  header Authorization: Bearer <CRON_SECRET>   sent by Vercel's cron job
+  200 {released}                         how many orders were released
+  401 {error}                            missing or wrong secret, or CRON_SECRET not set
+```
 
 ### Simulation (not available in production)
 
@@ -141,6 +159,9 @@ Stands in for Shippo's delivery tracking until Shippo is connected.
 ```
 POST /api/simulate/orders/:id/delivered  status shipped -> delivered    200 Order | 404 | 409
 ```
+
+- Off (404) when `NODE_ENV` is `production` or `VERCEL_ENV` is `production` or `preview`.
+  On the live site only pickup orders can reach `delivered` until Shippo is connected.
 
 ## Messages (Stage 2)
 
@@ -181,6 +202,40 @@ POST /api/conversations/:id/messages   body {body}
 - A seller starts one with a buyer (`buyerId`) only if that buyer has an order for the listing,
   for example to arrange a pickup.
 - The inbox refreshes by polling (see DECISIONS.md).
+
+## API keys
+
+A program (the MCP server) acts as one member by sending that member's API key:
+
+```
+Authorization: Bearer <api key>
+```
+
+- The server hashes the key (SHA-256) and looks up the member; only the hash is stored.
+  The member is then treated exactly like a logged-in member, and every role check runs as usual.
+- An unknown key: `401 {error}`.
+- A key may only be used for these routes; anything else with a key: `403 {error}`.
+  ```
+  GET  /api/me
+  GET  /api/orders
+  GET  /api/orders/quote
+  POST /api/orders
+  ```
+- A session cookie wins if a request has both.
+- Keys are made on the laptop: `npm run api-key -w api -- <email>` asks for the key (hidden),
+  needs at least 32 characters, and replaces that member's previous key.
+
+## MCP server
+
+```
+POST /api/mcp     MCP over streamable HTTP (stateless, JSON responses)
+  header Authorization: Bearer <MCP_SERVER_TOKEN>
+  401 {error}     missing or wrong password, or MCP_SERVER_TOKEN not set
+```
+
+Its own function (`api/mcp.ts`), not part of the Express app. It calls this API:
+`search_dresses` uses `GET /api/listings` and `GET /api/listings/:id` (no key);
+`book_rental` uses `POST /api/orders` with the member key in `SECOND_VOWS_API_KEY`.
 
 ## Later in Stage 2
 

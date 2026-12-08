@@ -6,8 +6,30 @@ pg.types.setTypeParser(1082, (value: string) => value);
 export type Db = pg.Pool;
 
 export function createDb(url: string | undefined): Db {
-  if (!url) throw new Error("Database URL is missing. Copy .env.example to .env.");
-  return new pg.Pool({ connectionString: url });
+  if (!url) {
+    throw new Error(
+      "Database URL is missing. On Vercel, set DATABASE_URL in the project's Environment Variables; " +
+        "on the laptop run `npx vercel env pull .env.local`. See .env.example for the names.",
+    );
+  }
+  const pool = new pg.Pool({
+    connectionString: url,
+    // Fail fast (health check answers 503) instead of hanging when Neon can't be reached.
+    connectionTimeoutMillis: 5000,
+    // Neon closes idle connections; let them go first.
+    idleTimeoutMillis: 30_000,
+  });
+  // A dropped idle connection must not crash the process.
+  pool.on("error", (e) => console.error("Database connection dropped:", e.message));
+  return pool;
+}
+
+/**
+ * The database for laptop scripts (migrate, seed, verify-seller). Uses Neon's
+ * direct connection when it is set, as Neon recommends for schema changes.
+ */
+export function scriptDatabaseUrl(): string | undefined {
+  return process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
 }
 
 export const schema = `
@@ -168,6 +190,14 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, created_at);
+
+-- API keys: a program (the MCP server) acts as one member. Only the key's SHA-256 hash is stored.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key_hash   TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 export async function migrate(db: Db): Promise<void> {

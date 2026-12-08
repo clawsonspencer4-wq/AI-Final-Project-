@@ -1,10 +1,11 @@
 // Fills the development database with made-up members and dresses.
 // The seed accounts' password comes from SEED_PASSWORD in .env (never stored in code).
-import { writeFile } from "node:fs/promises";
+// Photos go to Vercel Blob when BLOB_READ_WRITE_TOKEN is set (.env.local), else to server/uploads.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDb, migrate } from "./db.js";
+import { createDb, migrate, scriptDatabaseUrl } from "./db.js";
 import { hashPassword } from "./auth.js";
+import { photoStoreFromEnv } from "./photos.js";
 
 /**
  * Made-up rental extras for the seed dresses: a late fee of about 15% of the
@@ -26,7 +27,8 @@ if (!password || password.length < 8) {
 }
 
 const uploadDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
-const db = createDb(process.env.DATABASE_URL);
+const photos = photoStoreFromEnv(uploadDir);
+const db = createDb(scriptDatabaseUrl());
 await migrate(db);
 
 const existing = await db.query("SELECT 1 FROM users WHERE email LIKE '%@example.test' LIMIT 1");
@@ -74,8 +76,7 @@ const photoUrls: string[] = [];
 for (let i = 0; i < palettes.length; i++) {
   const [bg, gown, accent] = palettes[i];
   const name = `seed-dress-${i + 1}.svg`;
-  await writeFile(path.join(uploadDir, name), dressSvg(bg, gown, accent));
-  photoUrls.push(`/uploads/${name}`);
+  photoUrls.push(await photos.save(Buffer.from(dressSvg(bg, gown, accent)), name, "image/svg+xml"));
 }
 
 const listings = [

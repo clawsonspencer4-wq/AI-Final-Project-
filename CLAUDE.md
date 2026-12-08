@@ -1,7 +1,7 @@
 # Rules for the AI
 
 - Read SPEC.md, DECISIONS.md and API.md at the start of every session.
-- Stack: TypeScript; React + Vite in web/, Express in api/, Postgres.
+- Stack: TypeScript; React + Vite in web/, Express in server/, Postgres.
   Stripe Connect for payments, Shippo for shipping. Don't add other frameworks.
 - Build in the stages in SPEC.md. Finish and check one stage before starting the next.
 - Do only what the current request asks. Do not add features

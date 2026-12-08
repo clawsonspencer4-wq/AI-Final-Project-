@@ -1,0 +1,5 @@
+# Never upload settings or local photos with `npx vercel` deploys.
+.env
+.env*.local
+server/uploads
+node_modules
