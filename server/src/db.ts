@@ -190,6 +190,14 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS messages_by_conversation ON messages (conversation_id, created_at);
+
+-- API keys: a program (the MCP server) acts as one member. Only the key's SHA-256 hash is stored.
+CREATE TABLE IF NOT EXISTS api_keys (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key_hash   TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `;
 
 export async function migrate(db: Db): Promise<void> {

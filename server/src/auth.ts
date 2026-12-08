@@ -2,6 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
 import type { Request, Response, NextFunction } from "express";
 import type { Db } from "./db.js";
+import { bearerKey, hashKey } from "./apiKeys.js";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -19,6 +20,8 @@ declare global {
   namespace Express {
     interface Request {
       user?: User;
+      /** True when the member was found from an API key rather than a session cookie. */
+      viaApiKey?: boolean;
     }
   }
 }
@@ -72,9 +75,13 @@ export async function endSession(db: Db, req: Request, res: Response): Promise<v
   res.clearCookie(COOKIE, { path: "/" });
 }
 
-/** Attaches req.user when a valid session cookie is present. Never rejects. */
+/**
+ * Attaches req.user from a valid session cookie or, failing that, from an API key
+ * ("Authorization: Bearer <key>", see API.md). An unknown API key gets 401;
+ * otherwise it never rejects.
+ */
 export function loadUser(db: Db) {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
     const token = readToken(req);
     if (token) {
       const { rows } = await db.query(
@@ -84,6 +91,21 @@ export function loadUser(db: Db) {
         [sha256(token)],
       );
       if (rows[0]) req.user = toUser(rows[0]);
+    }
+    const key = req.user ? undefined : bearerKey(req);
+    if (key) {
+      const { rows } = await db.query(
+        `SELECT u.id, u.email, u.display_name, u.verified
+           FROM api_keys k JOIN users u ON u.id = k.user_id
+          WHERE k.key_hash = $1`,
+        [hashKey(key)],
+      );
+      if (!rows[0]) {
+        res.status(401).json({ error: "That API key isn't valid." });
+        return;
+      }
+      req.user = toUser(rows[0]);
+      req.viaApiKey = true;
     }
     next();
   };

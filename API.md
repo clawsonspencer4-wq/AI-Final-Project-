@@ -2,7 +2,7 @@
 
 - Requests and responses are JSON, except photo upload (multipart form).
 - Dates are `YYYY-MM-DD`. Money is whole cents (`90000` = $900.00).
-- Logged-in requests carry a session cookie.
+- Logged-in requests carry a session cookie, or a member's API key (see "API keys" below).
 - Errors are `{error}` with a short message.
 - Common errors: `400` bad or missing field, `401` not logged in,
   `403` logged in but not allowed, `404` not found.
@@ -202,6 +202,40 @@ POST /api/conversations/:id/messages   body {body}
 - A seller starts one with a buyer (`buyerId`) only if that buyer has an order for the listing,
   for example to arrange a pickup.
 - The inbox refreshes by polling (see DECISIONS.md).
+
+## API keys
+
+A program (the MCP server) acts as one member by sending that member's API key:
+
+```
+Authorization: Bearer <api key>
+```
+
+- The server hashes the key (SHA-256) and looks up the member; only the hash is stored.
+  The member is then treated exactly like a logged-in member, and every role check runs as usual.
+- An unknown key: `401 {error}`.
+- A key may only be used for these routes; anything else with a key: `403 {error}`.
+  ```
+  GET  /api/me
+  GET  /api/orders
+  GET  /api/orders/quote
+  POST /api/orders
+  ```
+- A session cookie wins if a request has both.
+- Keys are made on the laptop: `npm run api-key -w api -- <email>` asks for the key (hidden),
+  needs at least 32 characters, and replaces that member's previous key.
+
+## MCP server
+
+```
+POST /api/mcp     MCP over streamable HTTP (stateless, JSON responses)
+  header Authorization: Bearer <MCP_SERVER_TOKEN>
+  401 {error}     missing or wrong password, or MCP_SERVER_TOKEN not set
+```
+
+Its own function (`api/mcp.ts`), not part of the Express app. It calls this API:
+`search_dresses` uses `GET /api/listings` and `GET /api/listings/:id` (no key);
+`book_rental` uses `POST /api/orders` with the member key in `SECOND_VOWS_API_KEY`.
 
 ## Later in Stage 2
 

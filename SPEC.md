@@ -63,6 +63,15 @@ to trust a stranger with money.
 16. Orders and rentals dashboard for buyers and sellers.
 17. Admin view: all transactions, open disputes, refund or release a payment.
 
+### MCP server (for AI assistants)
+18. An MCP server at `/api/mcp` lets an AI assistant (for example the Claude app) search dresses
+    and book rentals. It needs its own password (`Authorization: Bearer`) on every request.
+19. It acts as one member, through that member's API key. The API finds the member from the key
+    and checks what they may do itself; it never trusts a role the assistant claims.
+    Only a hash of each key is stored. A key can only place and view that member's orders.
+20. Tools: `search_dresses` (reads only: public listing details and open rental dates, never
+    a seller's private details) and `book_rental` (books a rental through the same rules as the website).
+
 ## Out of Scope (Version 1)
 - Countries other than the US; currencies other than USD
 - Sign in with Google or other providers
@@ -101,6 +110,14 @@ to trust a stranger with money.
 - Late fee $20 a day, booking ends June 6, dress back June 9: the renter pays $60
   and the seller receives $54.
 - Two people trying to book the same dates at the same moment: only one succeeds.
+
+### MCP server
+- A request to `/api/mcp` without the right password gets 401.
+- An unknown API key gets 401. A key used for anything but orders gets 403.
+- `book_rental` refuses a start date in the past, and nothing is saved.
+- `book_rental` for dates that overlap a booking passes back the 409 refusal, and nothing is saved.
+- `book_rental` with the key of the dress's own seller gets 403, and nothing is saved.
+- `search_dresses` never returns a seller's email or id.
 
 ## Defaults (chosen for you, change any of them)
 - Inspection window: 3 days after delivery, then the payment is released automatically.

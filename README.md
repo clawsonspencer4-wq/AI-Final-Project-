@@ -22,9 +22,29 @@ Live site: **https://second-vows.vercel.app**
 | The data | Postgres on Neon, added through the Vercel Marketplace |
 | Listing photos | Vercel Blob (a public store) |
 | Releasing held money | A Vercel cron job, once a day, calls `/api/cron/release-payouts` |
+| MCP server for AI assistants | Vercel, as a second function: [api/mcp.ts](api/mcp.ts) at `/api/mcp` |
 
 The build settings, address rewrites and cron schedule are all in [vercel.json](vercel.json).
-`/api/mcp` is kept free for a second function (`api/mcp.ts`) later.
+
+## MCP server
+
+`https://second-vows.vercel.app/api/mcp` lets an AI assistant search dresses and book rentals.
+Every request needs `Authorization: Bearer <MCP_SERVER_TOKEN>`; anything else gets 401.
+It acts as one made-up member, Casey M. (`casey@example.test`), through her API key: the API
+finds the member from the key and checks what she may do itself.
+
+| Tool | Kind | What it does |
+| --- | --- | --- |
+| `search_dresses` | reads only | Dresses by keyword, brand, size, buy or rent, and price: id, brand, size, prices, delivery, open rental dates. Never anything about the seller. |
+| `book_rental` | changes data (destructive) | Rents a dress from `start_date` through `end_date` with shipping or pickup, through the website's rules. Refuses past dates, overlaps (409) and what the member isn't allowed to do (403). |
+
+To connect the Claude app: **Settings → Connectors → Add custom connector**, URL
+`https://second-vows.vercel.app/api/mcp`, sign-in method **API key**, sent as
+**Authorization: Bearer**, with the `MCP_SERVER_TOKEN` value.
+
+To change Casey's key: `npx vercel env rm SECOND_VOWS_API_KEY production`, then
+`npx vercel env add SECOND_VOWS_API_KEY production`, then `npm run api-key -w api -- casey@example.test`
+with the same new key, then `npx vercel --prod`.
 
 There is one database: the laptop and the live site share it (the data is made up).
 The tests use a separate Neon branch called `test`, because they empty every table.
@@ -95,6 +115,8 @@ button and `/api/simulate/...` work; on the live site they are off.
 | `DATABASE_URL_UNPOOLED` | The same database, direct; used by migrate, seed and verify-seller | Yes | Same as above |
 | `BLOB_READ_WRITE_TOKEN` | Lets the app save listing photos in Vercel Blob | Yes | Vercel (Blob store connected to the project, all environments); `.env.local` by pull |
 | `CRON_SECRET` | The cron job sends it; the release route refuses requests without it | Yes | Vercel, Production only: `npx vercel env add CRON_SECRET production` |
+| `MCP_SERVER_TOKEN` | The password every request to `/api/mcp` must send | Yes | Vercel, Production only: `npx vercel env add MCP_SERVER_TOKEN production` |
+| `SECOND_VOWS_API_KEY` | Casey's API key; the MCP server sends it to the API to book as her (the database holds only its hash) | Yes | Vercel, Production only: `npx vercel env add SECOND_VOWS_API_KEY production` |
 | `TEST_DATABASE_URL` | The Neon `test` branch the tests use | Yes | `.env` on your laptop |
 | `SEED_PASSWORD` | Password for the made-up sample accounts | Yes | `.env` on your laptop |
 
@@ -120,7 +142,7 @@ All tests must pass.
 4. `npm run smoke -- https://second-vows.vercel.app` must end with `ALL SMOKE CHECKS PASSED`.
 
 The smoke test checks the live site from outside: health, the page, listings, a photo, and that
-the test-only and cron routes refuse requests. It needs no settings and writes nothing.
+the test-only, cron and MCP routes refuse requests without their secrets. It needs no settings and writes nothing.
 
 Later, connecting GitHub (`npx vercel git connect`) makes every push to `main` deploy.
 Migrations stay a separate step from the laptop.
@@ -135,13 +157,14 @@ Migrations stay a separate step from the laptop.
 | `npm run check` | Typechecks, builds and tests everything. |
 | `npm run env:names` | Lists the settings in `.env.local`, names only. |
 | `npm run smoke -- <address>` | Checks the live site after a deploy. |
+| `npm run api-key -w api -- someone@example.test` | Gives a member a new API key (typed hidden; only its hash is stored). |
 
 ## Folders
 
 - `server/` – the API (Express + Postgres). Tests are in `server/test/`.
   Its npm workspace is still named `api`, so commands use `-w api`.
 - `web/` – the website (React + Vite).
-- `api/` – only Vercel's entry point, `api/index.ts`. Every file here becomes its own
+- `api/` – only Vercel's functions: `api/index.ts` (the API) and `api/mcp.ts` (the MCP server). Every file here becomes its own
   function on Vercel, so keep other code in `server/`.
 - `scripts/` – the smoke test and the settings-names list.
 

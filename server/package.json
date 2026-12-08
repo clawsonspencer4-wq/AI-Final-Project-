@@ -6,6 +6,7 @@
     "dev": "tsx watch --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/server.ts",
     "migrate": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/migrate.ts",
     "seed": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/seed.ts",
+    "api-key": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/apiKeyCli.ts",
     "verify-seller": "tsx --env-file-if-exists=../.env --env-file-if-exists=../.env.local src/verifySeller.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

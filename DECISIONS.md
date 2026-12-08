@@ -87,3 +87,17 @@ Revisit if: conversations feel slow.
 - Accents: soft blush pink
 - Text and buttons: deep mocha brown
 Exact colours and fonts are set once as design tokens in web/ and reused everywhere.
+
+## MCP server: one stateless function, acting as one member through an API key
+Reason: an AI assistant should use the same rules as the website, so the MCP server
+(api/mcp.ts) calls our own API over HTTP instead of the database. It is stateless
+(a new server per request), which suits functions that start and stop.
+Two locks: a password for the MCP server itself (MCP_SERVER_TOKEN), and a member's
+API key that the API turns into a member. Roles are always checked by the API,
+never taken from what the assistant says.
+Keys are stored only as SHA-256 hashes (keys are long and random, so a slow password
+hash isn't needed) and may only place and view that member's orders, so a leaked
+key can't create listings or read messages.
+The assistant acts as Casey M., a made-up seed member who sells nothing.
+Revisit if: several people need their own assistant access (then each member makes
+their own key on the website).

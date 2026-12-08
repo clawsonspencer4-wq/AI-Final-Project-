@@ -54,6 +54,14 @@ const checks: Check[] = [
     const res = await get("/api/listings", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     return res.status === 401 || `got ${res.status}`;
   }],
+  ["mcp: /api/mcp refuses a request without the password (401)", async () => {
+    const res = await get("/api/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    });
+    return res.status === 401 || `got ${res.status}`;
+  }],
 ];
 
 console.log(`Smoke test: ${address}`);

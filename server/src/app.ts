@@ -9,6 +9,7 @@ import { messageRoutes } from "./routes/messages.js";
 import type { Payments } from "./payments.js";
 import { releaseDuePayouts } from "./orders.js";
 import { DiskPhotoStore, type PhotoStore } from "./photos.js";
+import { limitApiKeys } from "./apiKeys.js";
 
 /** True on the live site (and Vercel previews), where test-only routes are off. */
 export function isLive(): boolean {
@@ -66,6 +67,7 @@ export function createApp(
   });
 
   app.use(loadUser(db));
+  app.use("/api", limitApiKeys);
 
   app.get("/api/status", (_req, res) => {
     res.status(200).json({ ok: true });
