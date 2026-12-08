@@ -148,12 +148,41 @@ export const api = {
   conversations: () => call<Conversation[]>("GET", "/api/conversations"),
   thread: (id: number) => call<{ conversation: Conversation; messages: Message[] }>("GET", `/api/conversations/${id}/messages`),
   sendMessage: (id: number, body: string) => call<Message>("POST", `/api/conversations/${id}/messages`, { body }),
-  uploadPhotos: (id: number, files: File[]) => {
-    const form = new FormData();
-    for (const f of files) form.append("photos", f);
-    return call<Listing>("POST", `/api/listings/${id}/photos`, form);
+  /** Shrinks each photo, then sends them one per request (the host refuses bodies over 4.5 MB). */
+  uploadPhotos: async (id: number, files: File[]) => {
+    let listing: Listing | undefined;
+    for (const f of files) {
+      const form = new FormData();
+      form.append("photos", await shrinkPhoto(f));
+      listing = await call<Listing>("POST", `/api/listings/${id}/photos`, form);
+    }
+    return listing!;
   },
 };
+
+const MAX_PHOTO_SIDE = 2000;
+
+/**
+ * Makes a photo at most 2000px on its longest side, saved as JPEG.
+ * Small photos, and anything the browser can't read, are sent as they are.
+ */
+async function shrinkPhoto(file: File): Promise<File> {
+  if (!file.type.startsWith("image/") || file.size <= 1024 * 1024) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
 
 /** 90000 -> "$900"; 12550 -> "$125.50" */
 export function money(cents: number): string {

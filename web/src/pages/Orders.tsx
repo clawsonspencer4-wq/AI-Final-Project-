@@ -149,7 +149,8 @@ function OrderRow({ order: o, role, onChange }: { order: Order; role: "buyer" | 
               </button>
             </div>
           )}
-          {o.status === "shipped" && (
+          {/* The simulate route is off on the live site (API.md), so only show this in local development. */}
+          {import.meta.env.DEV && o.status === "shipped" && (
             <button className="button ghost" disabled={busy} onClick={() => run(() => api.simulateDelivered(o.id))}>
               Simulate delivery (test mode)
             </button>

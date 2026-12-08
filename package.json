@@ -1,13 +1,16 @@
 {
   "name": "second-vows",
   "private": true,
-  "workspaces": ["api", "web"],
+  "type": "module",
+  "workspaces": ["server", "web"],
   "scripts": {
     "dev:api": "npm run dev -w api",
     "dev:web": "npm run dev -w web",
     "migrate": "npm run migrate -w api",
     "seed": "npm run seed -w api",
     "test": "npm test -w api",
-    "check": "npm run typecheck -w api && npm run typecheck -w web && npm run build -w web && npm test -w api"
+    "check": "npm run typecheck -w api && npm run typecheck -w web && npm run build -w web && npm test -w api",
+    "env:names": "tsx scripts/env-names.ts",
+    "smoke": "tsx scripts/smoke.ts"
   }
 }

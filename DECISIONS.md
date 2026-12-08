@@ -1,6 +1,6 @@
 # DECISIONS.md — Second Vows
 
-## TypeScript; React + Vite in web/, Express in api/
+## TypeScript; React + Vite in web/, Express in server/
 Reason: same stack as Equipment Desk, so it is familiar and readable.
 Stripe and Shippo send webhooks, which need a server.
 Revisit if: the site needs pages that search engines index well (then consider server rendering).
@@ -9,8 +9,12 @@ Revisit if: the site needs pages that search engines index well (then consider s
 Reason: a marketplace has many users writing at once and handles money.
 Postgres handles that and is offered by every common host. Starting with it
 avoids moving the data later.
-Local setup: Postgres.app or Docker.
-Revisit if: hosting cost matters more than concurrency for a long time.
+Where: Neon, added through the Vercel Marketplace. The laptop uses the same Neon
+database as the live site (no local Postgres needed; the data is made up).
+The tests use a separate Neon branch, `test`, because they empty every table.
+Migrations run from the laptop as their own step, never when the app starts.
+Revisit if: hosting cost matters more than concurrency for a long time,
+or the laptop needs its own database (then use a Neon `dev` branch).
 
 ## Money stored in whole cents (integers)
 Reason: decimal amounts in floating point cause rounding errors.
@@ -59,8 +63,15 @@ Revisit if: real shipping times from Shippo should set the gap instead.
 Reason: one API for rates at checkout, outbound labels, return labels, and
 tracking webhooks that tell us a dress was delivered.
 
-## Photos in object storage (Cloudflare R2 or S3); local disk in development
-Reason: many large photos per listing don't belong in the database.
+## Photos in Vercel Blob; a local folder for tests
+Reason: many large photos per listing don't belong in the database, and Vercel
+throws away files written to its disk. Blob is on the same host and is set up
+with one connected store. Photos go through one small interface (like payments):
+Blob when BLOB_READ_WRITE_TOKEN is set, a folder served at /uploads otherwise.
+Vercel refuses request bodies over 4.5 MB, so the website shrinks each photo
+and sends one per request; the server accepts up to 4 MB per photo.
+Revisit if: photos need to be larger (then upload from the browser straight to
+Blob), or storage cost grows.
 
 ## Email + password with session cookies
 Reason: simplest sign-in that keeps the password off the browser after login.

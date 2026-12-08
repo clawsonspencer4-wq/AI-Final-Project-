@@ -1,9 +1,8 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import { randomBytes } from "node:crypto";
-import { unlink } from "node:fs/promises";
-import path from "node:path";
 import type { Db } from "../db.js";
+import type { PhotoStore } from "../photos.js";
 import { requireUser } from "../auth.js";
 import { EDITABLE, LISTING_SELECT, MAX_PHOTOS, findListing, toListing, validateListing, type Listing } from "../listings.js";
 
@@ -24,15 +23,16 @@ function parseCents(raw: unknown): number | undefined {
   return Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
-export function listingRoutes(db: Db, uploadDir: string): Router {
+// The host (Vercel) refuses request bodies over 4.5 MB, so each photo must be smaller.
+const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
+
+export function listingRoutes(db: Db, photos: PhotoStore): Router {
   const r = Router();
 
+  // Photos are held in memory, checked, then saved to the photo store.
   const upload = multer({
-    storage: multer.diskStorage({
-      destination: uploadDir,
-      filename: (_req, file, cb) => cb(null, randomBytes(16).toString("hex") + IMAGE_TYPES[file.mimetype]),
-    }),
-    limits: { fileSize: 10 * 1024 * 1024, files: MAX_PHOTOS },
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_PHOTO_BYTES, files: MAX_PHOTOS },
     fileFilter: (_req, file, cb) => {
       if (IMAGE_TYPES[file.mimetype]) cb(null, true);
       else cb(new multer.MulterError("LIMIT_UNEXPECTED_FILE", "photos"));
@@ -107,13 +107,11 @@ export function listingRoutes(db: Db, uploadDir: string): Router {
   r.post("/:id/photos", requireUser, ownListing, (req, res, next) => {
     upload.array("photos", MAX_PHOTOS)(req, res, async (err: unknown) => {
       const files = (req.files as Express.Multer.File[] | undefined) ?? [];
-      const discard = () => Promise.all(files.map((f) => unlink(f.path).catch(() => {})));
       try {
         if (err) {
-          await discard();
           const message =
             err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE"
-              ? "Each photo must be 10 MB or smaller."
+              ? "Each photo must be 4 MB or smaller."
               : err instanceof multer.MulterError
                 ? "Photos must be JPEG, PNG or WebP images, up to 10 at a time."
                 : "Could not read the upload.";
@@ -126,15 +124,16 @@ export function listingRoutes(db: Db, uploadDir: string): Router {
           return;
         }
         if (listing.photos.length + files.length > MAX_PHOTOS) {
-          await discard();
           res.status(400).json({ error: `A listing can have up to ${MAX_PHOTOS} photos.` });
           return;
         }
         let position = listing.photos.length;
         for (const f of files) {
+          const name = randomBytes(16).toString("hex") + IMAGE_TYPES[f.mimetype];
+          const url = await photos.save(f.buffer, name, f.mimetype);
           await db.query("INSERT INTO listing_photos (listing_id, url, position) VALUES ($1, $2, $3)", [
             listing.id,
-            `/uploads/${path.basename(f.path)}`,
+            url,
             position++,
           ]);
         }

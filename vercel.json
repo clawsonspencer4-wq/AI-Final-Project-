@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm install",
+  "buildCommand": "npm run build -w web",
+  "outputDirectory": "web/dist",
+  "rewrites": [
+    { "source": "/api/((?!mcp$|mcp/).*)", "destination": "/api" },
+    { "source": "/((?!api$|api/).*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron/release-payouts", "schedule": "0 9 * * *" }
+  ]
+}
